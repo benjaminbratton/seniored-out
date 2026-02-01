@@ -1,36 +1,123 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Seniored Out
 
-## Getting Started
+A mobile-first elimination game tracker built with Next.js 14+. Players hunt assigned targets, upload proof photos, and targets must confirm tags.
 
-First, run the development server:
+## Features
+
+- **PIN-based Authentication**: Students log in with Name + PIN
+- **State Machine**: ALIVE → PENDING → ELIMINATED/DISPUTED + IDLE
+- **Dual Approval System**: Targets must confirm tags before elimination
+- **No Auto-Inheritance**: Admin manually assigns new targets
+- **Google Sheets Database**: Your spreadsheet is your admin console
+
+## Game Flow
+
+1. **ALIVE**: Player hunts their assigned target
+2. **Tag Submitted**: Tagger uploads proof photo → Target becomes PENDING
+3. **Confirmation**: Target sees the proof and must Confirm or Deny
+4. **Confirm**: Target → ELIMINATED, Tagger → IDLE
+5. **Deny**: Target → DISPUTED (admin investigates)
+6. **IDLE**: Tagger waits for admin to assign new target
+
+## Setup
+
+### 1. Create Google Sheet
+
+Create a Google Sheet named `Seniored Out` with a tab named `Players`:
+
+| Column | Header | Description |
+|--------|--------|-------------|
+| A | Student_ID | Unique player ID |
+| B | Name | Display name |
+| C | PIN | 4-digit auth code |
+| D | Target_ID | ID of assigned target |
+| E | Target_Name | Name of assigned target |
+| F | Status | Start everyone as `ALIVE` |
+| G | Proof_Image | Leave blank |
+| H | Tagged_By_ID | Leave blank |
+
+### 2. Set Up Google Service Account
+
+1. Go to [Google Cloud Console](https://console.cloud.google.com/)
+2. Create a new project or select existing
+3. Enable the **Google Sheets API**
+4. Go to **Credentials** → Create **Service Account**
+5. Download the JSON key file
+6. Open your Google Sheet → Click **Share** → Add the service account email (from JSON) with **Editor** access
+
+### 3. Set Up Cloudinary
+
+1. Create a free account at [cloudinary.com](https://cloudinary.com)
+2. Go to **Settings** → **Upload** → **Add Upload Preset**
+3. Set the preset to **Unsigned**
+4. Name it `cca_squirt_tag`
+5. Note your **Cloud Name** and **Preset Name**
+
+### 4. Configure Environment
+
+Copy `.env.example` to `.env.local` and fill in your values:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env.local
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Edit `.env.local`:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```env
+GOOGLE_SERVICE_ACCOUNT_EMAIL=your-service-account@project.iam.gserviceaccount.com
+GOOGLE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----"
+GOOGLE_SHEET_ID=your-spreadsheet-id
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME=your-cloud-name
+NEXT_PUBLIC_CLOUDINARY_PRESET=cca_squirt_tag
 
-## Learn More
+JWT_SECRET=your-secure-random-secret
+```
 
-To learn more about Next.js, take a look at the following resources:
+### 5. Run the Application
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+npm install
+npm run dev
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Open [http://localhost:3000](http://localhost:3000)
 
-## Deploy on Vercel
+## Admin Console (The Spreadsheet)
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Since the app reads from Google Sheets, **your spreadsheet IS the admin console**.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+### Assign New Targets
+1. Find players with status `IDLE`
+2. Enter a new `Target_ID` and `Target_Name`
+3. Change their status back to `ALIVE`
+
+### Resolve Disputes
+1. Find players with status `DISPUTED`
+2. Click the `Proof_Image` URL to view the proof
+3. If valid: Change status to `ELIMINATED`
+4. If invalid: Change status back to `ALIVE` and clear `Tagged_By_ID`
+
+### Start the Game
+1. Fill in all players with unique `Student_ID`, `Name`, and `PIN`
+2. Set everyone's `Status` to `ALIVE`
+3. Assign each player a `Target_ID` and `Target_Name` (circular chain works well)
+
+## Deployment
+
+Deploy to Vercel:
+
+```bash
+npm i -g vercel
+vercel
+```
+
+Add your environment variables in the Vercel dashboard.
+
+## Tech Stack
+
+- **Framework**: Next.js 14+ (App Router)
+- **UI**: shadcn/ui + Tailwind CSS (dark mode)
+- **Database**: Google Sheets via google-spreadsheet
+- **Images**: Cloudinary
+- **Auth**: JWT in HttpOnly cookies
